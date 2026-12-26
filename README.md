@@ -6,6 +6,8 @@
 A small user-mode driver (UMDF 2) that makes every button of the Xiaomi Bluetooth LE
 remote `2717:32B2` readable on Windows 11, by any program, without an administrator.
 
+The beta also gives access to its [microphone](#read-the-microphone-beta).
+
 > **This is for developers.** The filter makes the buttons readable, but gives them no
 > action: without a program that reads them, the remote does nothing in Windows.
 
@@ -40,14 +42,17 @@ HidOverGatt                 Windows
 Bluetooth LE
 ```
 
-Everything else passes unchanged. A remote whose descriptor is not exactly the expected one
-is left as it is. The code is in one file, [driver/filter.c](driver/filter.c).
+A remote whose descriptor is not exactly the expected one is left as it is. The code is in
+[driver/filter.c](driver/filter.c), and what concerns the microphone in
+[driver/microphone.c](driver/microphone.c).
 
 ## Install
 
 Needs Windows 11 x64. Secure Boot stays on, and test mode is not needed.
 
-1. Download the archive of the [last release](https://github.com/mehdy76/xiaomi-remote-filter/releases/latest) and extract it.
+1. Download the archive of a release and extract it:
+   - the [latest stable release](https://github.com/mehdy76/xiaomi-remote-filter/releases/latest), for the buttons only;
+   - or a [beta](https://github.com/mehdy76/xiaomi-remote-filter/releases), for the microphone too. Betas have an odd second number, such as 1.1.0.
 2. Read [Security](#security): the installation adds a certificate to this PC.
 3. In PowerShell **as an administrator**, from the extracted folder:
 
@@ -87,6 +92,48 @@ page `0x0C` and the usage `0x01`. Each report has 9 bytes, and `CODE` is `00` on
 powershell -ExecutionPolicy Bypass -File .\tools\listen.ps1
 ```
 
+## Read the microphone (beta)
+
+> **Experimental.** Windows offers no documented way to receive this sound. The filter uses
+> an internal interface of Windows, which an update may change. The microphone would then
+> stop working; the filter is designed to keep the buttons working.
+
+The remote only records while its microphone button is held. The filter adds a HID collection
+with the usage page `0xFF00` and the usage `0x01`, which any program can open with
+`CreateFile`, for reading and writing:
+
+1. When the button `3E` goes down, send this feature report with `HidD_SetFeature`, 21 bytes
+   in all. Before the button is down, the filter refuses it:
+
+   ```text
+   04 00 00 00 80 01 00 00 ... 00
+   ```
+
+2. Read the input reports with `ReadFile`, about 400 per second. Each has 22 bytes:
+
+   ```text
+   06 SEQUENCE PACKET (20 bytes)
+   ```
+
+   `SEQUENCE` starts from 0 with each recording, and wraps after 255: a gap means lost packets.
+3. When the button is released, the filter stops the microphone. To stop it earlier, send the
+   same feature report with `00` instead of `01`.
+
+A packet holds 40 samples of IMA ADPCM, mono, 16 kHz, the high half of each byte first. The
+predictor and the step index start from 0 with each recording. The sound is quiet: amplify it.
+
+Ask for more buffers with `HidD_SetNumInputBuffers`, such as 512, and read on a thread of its
+own. When Bluetooth is turned off, reads fail: open the collection again when it is back.
+
+[tools/microphone.ps1](tools/microphone.ps1) is a complete example. It records to a WAV file:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\microphone.ps1 -Recordings 1
+```
+
+If the internal interface crashes the driver three times in a row, the filter stops using the
+microphone, until Windows or the filter is updated.
+
 ## Security
 
 Windows only installs signed drivers. This one has no paid certificate, so `install.ps1`:
@@ -100,6 +147,9 @@ package of a release is not signed: a key shared by all users would be a risk fo
 
 The filter runs in user mode, not in the kernel, and connects to no network.
 
+With the beta, any program on the PC can listen to the remote, but only while its microphone
+button is held. The filter lets programs send nothing to the remote but the two commands above.
+
 GitHub signs a proof that the archive of a release was built from this repository. To check
 it with the [GitHub CLI](https://cli.github.com):
 
@@ -111,8 +161,9 @@ gh attestation verify .\xiaomi-remote-filter-1.2.3.zip --repo mehdy76/xiaomi-rem
 
 | | |
 |---|---|
-| Checked, on one PC | Windows 11 26H2 with Secure Boot, remote firmware 1027: install, removal, the 11 buttons, a restart |
-| Not checked | Sleep, pairing again, a major update of Windows, other versions of Windows 11 |
+| Buttons, checked on one PC | Windows 11 26H2 with Secure Boot, remote firmware 1027: install, removal, the 11 buttons; a restart and pairing again (1.0.0); Bluetooth off then on (beta) |
+| Microphone, checked on the same PC | 3 recordings of 8 to 10 seconds without a lost packet, one of them after Bluetooth off then on |
+| Not checked | Sleep, a major update of Windows, other versions of Windows 11; a restart and pairing again with the beta; giving up the microphone after crashes |
 
 ## Build
 
@@ -132,7 +183,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
 The package is in `build\package`, where `install.ps1` finds it. Pushing a tag like `v1.2.3`
-builds, tests and publishes a release.
+builds, tests and publishes a release, or a beta if the second number is odd.
 
 ## Another remote
 

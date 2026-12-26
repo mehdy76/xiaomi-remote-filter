@@ -19,10 +19,10 @@ function Invoke-Tool($exe) {
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path $exe -Leaf) failed: $LASTEXITCODE" }
 }
 
-$includes = "$msvc\include", "$kits\Include\$sdk\ucrt", "$kits\Include\$sdk\um", "$kits\Include\$sdk\shared", "$kits\Include\wdf\umdf\2.15", "$kits\Include\$sdk\km" | ForEach-Object { "/external:I$_" }
-Invoke-Tool "$bin\cl.exe" /nologo /c /analyze /analyze:external- /W4 /WX /external:W0 /O2 /GS /guard:cf /MT /DUNICODE /D_UNICODE /D_AMD64_ /DUMDF_DRIVER /DUMDF_VERSION_MAJOR=2 /DUMDF_VERSION_MINOR=15 /DWINVER=0x0A00 /D_WIN32_WINNT=0x0A00 @includes "/Fo$out\filter.obj" "$root\driver\filter.c"
+$includes = "$msvc\include", "$kits\Include\$sdk\ucrt", "$kits\Include\$sdk\um", "$kits\Include\$sdk\shared", "$kits\Include\$sdk\winrt", "$kits\Include\wdf\umdf\2.15", "$kits\Include\$sdk\km" | ForEach-Object { "/external:I$_" }
+Invoke-Tool "$bin\cl.exe" /nologo /c /analyze /analyze:external- /W4 /WX /external:W0 /O2 /GS /guard:cf /MT /DUNICODE /D_UNICODE /D_AMD64_ /DUMDF_DRIVER /DUMDF_VERSION_MAJOR=2 /DUMDF_VERSION_MINOR=15 /DWINVER=0x0A00 /D_WIN32_WINNT=0x0A00 @includes "/Fo$out\\" "$root\driver\filter.c" "$root\driver\microphone.c"
 $libs = "$msvc\lib\x64", "$kits\Lib\$sdk\ucrt\x64", "$kits\Lib\$sdk\um\x64", "$kits\Lib\wdf\umdf\x64\2.15" | ForEach-Object { "/LIBPATH:$_" }
-Invoke-Tool "$bin\link.exe" /nologo /DLL /WX /MACHINE:X64 /guard:cf /DYNAMICBASE /NXCOMPAT "/OUT:$package\xiaomi-remote-filter.dll" "/IMPLIB:$out\filter.lib" @libs "$out\filter.obj" WdfDriverStubUm.lib ntdll.lib advapi32.lib OneCoreUAP.lib
+Invoke-Tool "$bin\link.exe" /nologo /DLL /WX /MACHINE:X64 /guard:cf /DYNAMICBASE /NXCOMPAT "/OUT:$package\xiaomi-remote-filter.dll" "/IMPLIB:$out\filter.lib" @libs "$out\filter.obj" "$out\microphone.obj" WdfDriverStubUm.lib ntdll.lib advapi32.lib OneCoreUAP.lib
 $driverVer = "DriverVer   = $((Get-Date).ToString('MM/dd/yyyy', [cultureinfo]::InvariantCulture)),$Version.0"
 (Get-Content "$root\driver\xiaomi-remote-filter.inf") -replace '^DriverVer\s*=.*', $driverVer | Set-Content "$package\xiaomi-remote-filter.inf" -Encoding ascii
 $tool = { param($name) (Get-ChildItem "$kits\bin\$sdk", "$kits\Tools\$sdk" -Recurse -Filter $name -ErrorAction SilentlyContinue | Sort-Object { $_.FullName -notmatch 'x64' } | Select-Object -First 1).FullName }

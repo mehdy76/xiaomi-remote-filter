@@ -1,4 +1,5 @@
 # Pushing a tag like v1.2.3 publishes a release. No secret is needed.
+# An odd second number, as in v1.1.0, is a beta: GitHub does not show it as the latest release.
 name: Release
 
 on:
@@ -57,6 +58,13 @@ jobs:
           NOTES: |
             Download the `.zip`, extract it, and follow [Install](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#install).
             What is checked, and what is not yet, is in [Tested](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/README.md#tested).
-        run: >
-          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag
-          --title "xiaomi-remote-filter $VERSION" --notes "$NOTES" --generate-notes
+        run: |
+          IFS=. read -r _ minor _ <<< "$VERSION"
+          title="xiaomi-remote-filter $VERSION"
+          options=()
+          if (( minor % 2 )); then
+            title="$title (beta)"
+            options+=(--prerelease)
+          fi
+          gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$title" --notes "$NOTES" --generate-notes "${options[@]}"
