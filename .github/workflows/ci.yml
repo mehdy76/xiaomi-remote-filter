@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"] # a tag runs it through release.yml
+  pull_request:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022 # the image that has the Windows Driver Kit
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Warnings are errors. Also checks the INF, and that the package can be signed.
+      - name: Build
+        shell: powershell
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
+        run: .\build.ps1 -Version $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: build/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  # On another machine, with only what users download.
+  install:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: download
+      - name: Sign, install and remove
+        shell: powershell
+        run: |
+          Expand-Archive (Get-ChildItem download\*.zip).FullName extracted
+          .\extracted\tools\test-install.ps1 -Root (Resolve-Path extracted).Path

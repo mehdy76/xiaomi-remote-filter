@@ -1,0 +1,65 @@
+; Adds a UMDF filter above Microsoft's HidOverGatt, for the Xiaomi remote 2717:32B2 only.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %Provider%
+CatalogFile = xiaomi-remote-filter.cat
+DriverVer   = 12/26/2026,0.0.0.0 ; replaced by build.ps1
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+xiaomi-remote-filter.dll = 1
+
+[Manufacturer]
+%Provider% = Models, NTamd64.10.0...22000
+
+[Models.NTamd64.10.0...22000]
+%Device% = Filter, BTHLEDevice\{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&012717_PID&32b2
+
+; Everything but the .Wdf section comes from Microsoft's INF.
+[Filter.NT]
+Include   = hidbthle.inf
+Needs     = HidBthLE.NT
+CopyFiles = FilterCopy
+
+[FilterCopy]
+xiaomi-remote-filter.dll
+
+[Filter.NT.HW]
+Include = hidbthle.inf
+Needs   = HidBthLE.NT.hw
+
+[Filter.NT.Services]
+Include = hidbthle.inf
+Needs   = HidBthLE.NT.Services
+
+; UmdfServiceOrder goes from the lowest driver to the highest.
+[Filter.NT.Wdf]
+UmdfService                = HidOverGatt, HidOverGatt_Install
+UmdfService                = XiaomiRemoteFilter, Filter_Install
+UmdfServiceOrder           = HidOverGatt, XiaomiRemoteFilter
+UmdfKernelModeClientPolicy = AllowKernelModeClients
+UmdfFileObjectPolicy       = AllowNullAndUnknownFileObjects
+UmdfFsContextUsePolicy     = CanUseFsContext2
+UmdfHostPriority           = PriorityHigh
+UmdfMethodNeitherAction    = Copy
+
+[HidOverGatt_Install]
+UmdfLibraryVersion = 2.15.0
+ServiceBinary      = "%12%\UMDF\Microsoft.Bluetooth.Profiles.HidOverGatt.dll"
+
+[Filter_Install]
+UmdfLibraryVersion = 2.15.0
+ServiceBinary      = "%13%\xiaomi-remote-filter.dll"
+
+[Strings]
+Provider = "xiaomi-remote-filter"
+Disk     = "Xiaomi remote filter"
+Device   = "Xiaomi Remote (filtered HID over GATT)"

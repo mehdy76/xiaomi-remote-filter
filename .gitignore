@@ -1,0 +1,36 @@
+# Built by build.ps1
+/build/
+*.dll
+*.sys
+*.pdb
+*.obj
+*.lib
+*.exp
+*.cat
+*.zip
+
+# Logs and traces of one PC
+*.log
+*.etl
+*.evtx
+*.dmp
+
+# Keys and certificates: never commit them
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.spc
+.env*
+
+# Tools of one developer
+.vs/
+.vscode/
+.idea/
+*.user
+*.swp
+*.bak
+Thumbs.db
+desktop.ini
