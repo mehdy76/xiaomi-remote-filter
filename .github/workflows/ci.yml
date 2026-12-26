@@ -24,7 +24,7 @@ jobs:
       - name: Build
         shell: powershell
         env:
-          VERSION: ${{ inputs.version || '0.0.0' }}
+          VERSION: ${{ inputs.version || '0.0.1' }}
         run: .\build.ps1 -Version $env:VERSION
       - uses: actions/upload-artifact@v7
         with:

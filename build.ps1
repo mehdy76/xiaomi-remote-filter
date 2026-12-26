@@ -1,6 +1,6 @@
 # Compiles the filter and prepares its unsigned package, and the archive of a release, in build.
 # Installs nothing.
-param([ValidatePattern('^\d+\.\d+\.\d+$')] [string]$Version = '0.0.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')] [string]$Version = '0.0.1') # Windows refuses 0.0.0
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $kits = "${env:ProgramFiles(x86)}\Windows Kits\10"
